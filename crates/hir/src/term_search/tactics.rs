@@ -459,10 +459,18 @@ pub(super) fn impl_method<'a, 'lt, 'db, DB: HirDatabase>(
                 return None;
             }
 
-            let ret_ty = it.ret_type(db).instantiate(db, ty.type_arguments());
+            // The self and return types must be rebased into the goal's context to find relevant impls
+            let ret_ty = it
+                .ret_type(db)
+                .instantiate(db, ty.type_arguments())
+                .rebase_into_or_error(db, &ctx.goal);
 
             // Ignore functions that do not change the type
-            if ty.instantiate_with_errors(db).could_unify_with_deeply(db, &ret_ty) {
+            if ty
+                .instantiate_with_errors(db)
+                .rebase_into_or_error(db, &ctx.goal)
+                .could_unify_with_deeply(db, &ret_ty)
+            {
                 return None;
             }
 
@@ -470,7 +478,8 @@ pub(super) fn impl_method<'a, 'lt, 'db, DB: HirDatabase>(
                 .self_param(db)
                 .expect("No self param")
                 .ty(db)
-                .instantiate(db, ty.type_arguments());
+                .instantiate(db, ty.type_arguments())
+                .rebase_into_or_error(db, &ctx.goal);
 
             // Ignore functions that have different self type
             if !self_ty.autoderef(db).any(|s_ty| ty == s_ty) {

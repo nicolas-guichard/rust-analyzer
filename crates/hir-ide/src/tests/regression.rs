@@ -3238,3 +3238,37 @@ fn f<T: Trait<'static, 1, Assoc = ()>>() {}
     "#,
     );
 }
+
+#[test]
+fn global_cache_leak() {
+    check_types(
+        r#"
+        //- minicore: from, eq
+        //- /comparable.rs crate:comparable
+        struct Comparable;
+        impl PartialEq<Comparable> for () {
+            fn eq(&self, _: &Comparable) -> bool {
+                true
+            }
+        }
+
+        fn either_broke_because_of_mismatch() -> bool {
+            () == Comparable
+                //^^^^^^^^^^ Comparable
+        }
+
+        //- /convertible.rs crate:convertible
+        struct Convertible;
+        impl From<Convertible> for () {
+            fn from(_: Convertible) -> Self {
+                ()
+            }
+        }
+
+        fn or_broke_by_being_ambiguous() -> bool {
+            () == Convertible.into()
+                //^^^^^^^^^^^^^^^^^^ ()
+        }
+    "#,
+    );
+}
